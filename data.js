@@ -8740,7 +8740,7 @@ const ALL_TESTS = [
           "id": 1,
           "title": "PART 1: Questions 1-8",
           "instructions": "Directions: In this part, you will hear EIGHT short announcements or instructions. There is one question for each announcement or instruction. For each question, choose the right answer A, B, C or D. The recording will be played ONCE only.",
-          "audioSrc": "https://files.catbox.moe/bfvvcn.mp3",
+          "audioSrc": "AUDIO/REAL_TEST_02/PART 01.mp3",
           "audioTimestamps": [
             {
               "label": "Bài 1",
@@ -16108,7 +16108,7 @@ const ALL_TESTS = [
           "id": 1,
           "title": "PART 1: Questions 1-8",
           "instructions": "Directions: In this part, you will hear EIGHT short announcements or instructions. There is one question for each announcement or instruction. For each question, choose the right answer A, B, C or D. The recording will be played ONCE only.",
-          "audioSrc": "https://www.dropbox.com/scl/fi/p27pdpxel9x35h147tzxu/Part-1.mp3?rlkey=0wh6cmqh9zeff0j8yt1woejug&st=myaxp4zc&raw=1",
+          "audioSrc": "AUDIO/REAL_TEST_03/PART 01.mp3",
           "audioTimestamps": [
             {
               "label": "Bài 1",
@@ -23484,7 +23484,7 @@ const ALL_TESTS = [
           "id": 1,
           "title": "PART 1: Questions 1-8",
           "instructions": "Directions: In this part, you will hear EIGHT short announcements or instructions. There is one question for each announcement or instruction. For each question, choose the right answer A, B, C or D. The recording will be played ONCE only.",
-          "audioSrc": "https://www.dropbox.com/scl/fi/u95m401tnr78fg45qbu7m/Part-1.mp3?rlkey=tuu5qf4bviu3hpflt3gkh88xw&st=2qrx6hmd&raw=1",
+          "audioSrc": "AUDIO/TEST 04/PART 01.mp3",
           "audioTimestamps": [
             {
               "label": "Bài 1",
@@ -30752,7 +30752,7 @@ const ALL_TESTS = [
           "id": 1,
           "title": "PART 1: Questions 1-8",
           "instructions": "Directions: In this part, you will hear EIGHT short announcements or instructions. There is one question for each announcement or instruction. For each question, choose the right answer A, B, C or D. The recording will be played ONCE only.",
-          "audioSrc": "https://www.dropbox.com/scl/fi/cwiwsjyem0vbzpl6s4rti/Part-1.mp3?rlkey=xkoeqqx0jtq6a25hpk6o2kr0e&st=pmung83f&raw=1",
+          "audioSrc": "AUDIO/TEST 05/PART 01.mp3",
           "audioTimestamps": [
             {
               "label": "Bài 1",
@@ -38152,7 +38152,7 @@ const ALL_TESTS = [
           "id": 1,
           "title": "PART 1: Questions 1-8",
           "instructions": "Directions: In this part, you will hear EIGHT short announcements or instructions. There is one question for each announcement or instruction. For each question, choose the right answer A, B, C or D. The recording will be played ONCE only.",
-          "audioSrc": "https://www.dropbox.com/scl/fi/4q40wtezldtil7gmypdwh/Part-1.mp3?rlkey=ticihx29zt60a4y63g9yt6bjx&st=tnnixip1&raw=1",
+          "audioSrc": "AUDIO/TEST 06/PART 01.mp3",
           "audioTimestamps": [
             {
               "label": "Bài 1",
@@ -45514,7 +45514,7 @@ const ALL_TESTS = [
           "id": 1,
           "title": "PART 1: Questions 1-8",
           "instructions": "Directions: In this part, you will hear EIGHT short announcements or instructions. There is one question for each announcement or instruction. For each question, choose the right answer A, B, C or D. The recording will be played ONCE only.",
-          "audioSrc": "https://www.dropbox.com/scl/fi/hxbq1t9ixu5njoof1uau2/Part-01.mp3?rlkey=wypn1i9j78g8qq17lsrbkhbjm&st=tbl571fg&raw=1",
+          "audioSrc": "AUDIO/TEST 07/PART 01.mp3",
           "audioTimestamps": [
             {
               "label": "Bài 1",

@@ -47,7 +47,7 @@
     <link rel="stylesheet" href="flower_garden.css?v=20261116_v21">
     
     <!-- Extracted Test Data -->
-    <script src="data.js?v=20261126_v43"></script>
+    <script src="data.js?v=20261218_v44"></script>
     <script src="flower_definitions.js?v=20261116_v21"></script>
     <script src="flower_garden.js?v=20261126_v44"></script>
 
@@ -110,7 +110,9 @@
 
         // --- NATURAL HUMAN & NEURAL PRONUNCIATION ENGINE (LOẠI BỎ TRIỆT ĐỂ GIỌNG MÁY MÓC) ---
         const HUMAN_DICT_AUDIO_CACHE = new Map();
+        const SILENT_WAV_DATA_URI = 'data:audio/wav;base64,UklGRigAAABXQVZFZm10IBIAAAABAAEARKwAAIhYAQACABAAAABkYXRhAgAAAAEA';
         let activeTtsAudio = null;
+        let ttsReqSeq = 0;
         let cachedNaturalVoice = null;
 
         const ROBOTIC_VOICE_BLACKLIST = /\b(albert|bad news|bahh|bells|boing|bubbles|cellos|eddy|flo|fred|good news|grandma|grandpa|jester|junior|kathy|organ|ralph|reed|rocko|sandy|shelley|superstar|trinoids|whisper|wobble|zarvox|espeak|festival|compact|microsoft david|microsoft zira|microsoft mark|microsoft george|microsoft hazel|microsoft susan)\b/i;
@@ -222,11 +224,11 @@
         const playTts = async (word) => {
             const spoken = normalizeWordForSpeech(word);
             if (!spoken) return;
+            const reqId = ++ttsReqSeq;
 
             // Stop any previous pronunciation cleanly
             if (activeTtsAudio) {
                 try { activeTtsAudio.pause(); activeTtsAudio.currentTime = 0; } catch (e) {}
-                activeTtsAudio = null;
             }
             if (typeof window !== 'undefined' && 'speechSynthesis' in window) {
                 window.speechSynthesis.cancel();
@@ -234,19 +236,45 @@
 
             // Tier 1: Real human studio pronunciation for single English words (Oxford/Wiktionary)
             if (/^[a-zA-Z]+(?:-[a-zA-Z]+)?$/.test(spoken)) {
+                const key = spoken.toLowerCase();
+                if (!activeTtsAudio) {
+                    activeTtsAudio = new Audio();
+                    activeTtsAudio.playsInline = true;
+                }
+                const audio = activeTtsAudio;
+
+                if (HUMAN_DICT_AUDIO_CACHE.has(key)) {
+                    const cachedUrl = HUMAN_DICT_AUDIO_CACHE.get(key);
+                    if (cachedUrl) {
+                        try {
+                            audio.src = cachedUrl;
+                            await audio.play();
+                            return;
+                        } catch (e) {}
+                    }
+                    speakWithNaturalVoice(spoken);
+                    return;
+                }
+
+                // Unlock audio element synchronously within user gesture for iOS Safari
+                try {
+                    audio.src = SILENT_WAV_DATA_URI;
+                    const unlockP = audio.play();
+                    if (unlockP && typeof unlockP.catch === 'function') unlockP.catch(() => {});
+                } catch (e) {}
+
                 const humanUrl = await fetchHumanDictAudio(spoken);
+                if (reqId !== ttsReqSeq) return;
                 if (humanUrl) {
                     try {
-                        const audio = new Audio(humanUrl);
-                        activeTtsAudio = audio;
+                        audio.src = humanUrl;
                         await audio.play();
                         return;
-                    } catch (e) {
-                        activeTtsAudio = null;
-                    }
+                    } catch (e) {}
                 }
             }
 
+            if (reqId !== ttsReqSeq) return;
             // Tier 2: Natural Neural / Human-sampled browser voice (strictly blacklisting robotic voices)
             speakWithNaturalVoice(spoken);
         };
@@ -467,6 +495,7 @@
             const [activeClipQId, setActiveClipQId] = useState(null);
             const [audioProgressMap, setAudioProgressMap] = useState({});
             const [audioPlayedState, setAudioPlayedState] = useState({});
+            const [audioErrorMap, setAudioErrorMap] = useState({});
 
             const audioRefs = useRef({});
             const clipEndRef = useRef(null);
@@ -488,6 +517,7 @@
                 setActiveClipQId(null);
                 setAudioProgressMap({});
                 setAudioPlayedState({});
+                setAudioErrorMap({});
                 if (listeningMetricsRef && listeningMetricsRef.current) {
                     listeningMetricsRef.current = { totalSeconds: 0, byPart: { 1: 0, 2: 0, 3: 0 } };
                 }
@@ -604,12 +634,22 @@
                     });
                     clipEndRef.current = null;
                     setActiveClipQId(null);
+                    setAudioErrorMap(prev => (prev[key] ? { ...prev, [key]: null } : prev));
+                    if (audio.error || audio.networkState === 3) {
+                        audio.load();
+                    }
                     audio.playbackRate = playbackSpeed;
                     audio.play().then(() => {
                         setActiveAudioKey(key);
                         setAudioPlayedState(prev => ({ ...prev, [key]: true }));
                         lastAudioTickRef.current[key] = Date.now();
-                    }).catch(err => console.log("Play failed:", err));
+                    }).catch(err => {
+                        console.log("Play failed:", err);
+                        const msg = err && err.name === 'NotAllowedError'
+                            ? 'Trình duyệt đang chặn phát âm thanh. Hãy chạm lại nút Play (tắt chế độ im lặng nếu dùng iPhone).'
+                            : 'Không tải được file nghe. Vui lòng kiểm tra mạng và bấm "Thử tải lại".';
+                        setAudioErrorMap(prev => ({ ...prev, [key]: msg }));
+                    });
                 } else {
                     if (!isUnrestricted) {
                         alert("Theo quy chế thi VSTEP CBT, bạn không thể tạm dừng Audio khi đang phát!");
@@ -690,31 +730,48 @@
                         ? { key: targetKey, end: endSeconds, qId: clipQId }
                         : null;
                     setActiveClipQId(clipQId);
+                    setAudioErrorMap(prev => (prev[targetKey] ? { ...prev, [targetKey]: null } : prev));
 
-                    const seekAndPlay = () => {
-                        try {
-                            audio.currentTime = startAt;
-                        } catch (e) {}
+                    const onPlayError = (e) => {
+                        console.log("Seek play failed:", e);
+                        setActiveClipQId(null);
+                        setAudioErrorMap(prev => ({
+                            ...prev,
+                            [targetKey]: 'Chưa thể nhảy tới đoạn này trên thiết bị di động. Hãy bấm Play trên thanh nghe rồi thử lại.'
+                        }));
+                    };
+
+                    const applySeek = () => {
+                        try { audio.currentTime = startAt; } catch (e) {}
                         audio.playbackRate = playbackSpeed;
-                        audio.play().then(() => {
-                            setActiveAudioKey(targetKey);
-                            setActiveClipQId(clipQId);
-                        }).catch(e => console.log("Seek play failed:", e));
                     };
 
                     if (audio.readyState >= 1) {
-                        seekAndPlay();
+                        applySeek();
+                        audio.play().then(() => {
+                            setActiveAudioKey(targetKey);
+                            setActiveClipQId(clipQId);
+                        }).catch(onPlayError);
                     } else {
+                        // Call play() synchronously inside tap handler so iOS Safari unlocks playback
                         const onMetaReady = () => {
                             audio.removeEventListener('loadedmetadata', onMetaReady);
-                            seekAndPlay();
+                            applySeek();
                         };
                         audio.addEventListener('loadedmetadata', onMetaReady);
-                        audio.load();
+                        audio.play().then(() => {
+                            applySeek();
+                            setActiveAudioKey(targetKey);
+                            setActiveClipQId(clipQId);
+                        }).catch(onPlayError);
                     }
                 };
 
-                setTimeout(triggerSeekAndPlay, needsPartSwitch ? 180 : 30);
+                if (!needsPartSwitch && audioRefs.current[targetKey]) {
+                    triggerSeekAndPlay();
+                } else {
+                    setTimeout(triggerSeekAndPlay, 180);
+                }
             };
 
             // Timers for exam taking (Tài khoản Giáo viên PTMN không bị giới hạn thời gian hay tự động nộp)
@@ -773,7 +830,8 @@
                 const prog = audioProgressMap[audioKey] || { currentTime: 0, duration: 0, progress: 0 };
                 const isCurrentActive = activeAudioKey === audioKey;
                 const hasBeenPlayed = Boolean(audioPlayedState[audioKey]);
-                const cleanSrc = audioSrc && audioSrc.startsWith('http') ? encodeURI(audioSrc) : encodeURI(audioSrc || '') + '?v=20261125_v36';
+                const cleanSrc = audioSrc && audioSrc.startsWith('http') ? encodeURI(audioSrc) : encodeURI(audioSrc || '') + '?v=20261218_v37';
+                const audioErrorMsg = audioErrorMap[audioKey];
 
                 return (
                     <div className={`vstep-audio-player-card ${isCurrentActive ? 'active-playing' : ''}`} key={audioKey}>
@@ -781,6 +839,7 @@
                             ref={el => { audioRefs.current[audioKey] = el; }}
                             src={cleanSrc}
                             preload="metadata"
+                            playsInline
                             onTimeUpdate={(e) => {
                                 const ct = e.target.currentTime;
                                 const dur = e.target.duration || 1;
@@ -824,7 +883,17 @@
                             onPlay={() => {
                                 setActiveAudioKey(audioKey);
                                 setAudioPlayedState(prev => ({ ...prev, [audioKey]: true }));
+                                setAudioErrorMap(prev => (prev[audioKey] ? { ...prev, [audioKey]: null } : prev));
                                 lastAudioTickRef.current[audioKey] = Date.now();
+                            }}
+                            onCanPlay={() => {
+                                setAudioErrorMap(prev => (prev[audioKey] ? { ...prev, [audioKey]: null } : prev));
+                            }}
+                            onError={() => {
+                                setAudioErrorMap(prev => ({
+                                    ...prev,
+                                    [audioKey]: 'Lỗi tải file nghe. Hãy kiểm tra kết nối mạng và bấm "Thử tải lại".'
+                                }));
                             }}
                             onPause={() => {
                                 if (activeAudioKey === audioKey) setActiveAudioKey(null);
@@ -881,6 +950,23 @@
                                 {formatTimeStr(prog.currentTime)} / {formatTimeStr(prog.duration)}
                             </span>
                         </div>
+
+                        {audioErrorMsg && (
+                            <div style={{ color: '#b91c1c', background: '#fef2f2', border: '1px solid #fecaca', borderRadius: '8px', padding: '8px 10px', fontSize: '0.78rem', fontWeight: 600, display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '8px', flexWrap: 'wrap', marginTop: '6px' }}>
+                                <span><i className="fa-solid fa-triangle-exclamation" style={{ marginRight: '6px' }}></i>{audioErrorMsg}</span>
+                                <button
+                                    type="button"
+                                    onClick={() => {
+                                        const el = audioRefs.current[audioKey];
+                                        if (el) el.load();
+                                        handleTogglePlay(audioKey);
+                                    }}
+                                    style={{ background: '#dc2626', color: '#fff', border: 'none', borderRadius: '6px', padding: '4px 10px', fontSize: '0.75rem', fontWeight: 700, cursor: 'pointer' }}
+                                >
+                                    Thử tải lại
+                                </button>
+                            </div>
+                        )}
 
                         {!isUnrestricted && (
                             <div className="listening-compliance-warning" style={{ color: '#64748b', fontSize: '0.74rem', fontWeight: '600', display: 'flex', alignItems: 'center', gap: '8px', marginTop: '6px' }}>
